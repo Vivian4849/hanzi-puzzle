@@ -12,12 +12,19 @@
 
   var LS_KEY = 'hanziPuzzle_wordList_v1';
   var PREVIEW_KEY = 'hanziPuzzle_localPreview_v1';
+  var UI_KEY = 'hanziPuzzle_uiText_v1';       // 页面说明语言（可后台定制）
+
+  // 页面说明文字默认值（后台可改；葡语即页面说明语言）
+  var DEFAULT_UI = {
+    hintZh: '请将下面的方块放到底部的田字格中，并通过旋转方向拼成一个完整正确的汉字。',
+    hintPt: 'Por favor, arraste os blocos abaixo para a grade no fim e gire-os para formar um caractere chinês completo e correto.'
+  };
 
   var DEFAULT_LIST = [
-    { char: '永', pinyin: 'yǒng', fontSize: 120 },
-    { char: '字', pinyin: 'zì',   fontSize: 120 },
-    { char: '拼', pinyin: 'pīn',  fontSize: 120 },
-    { char: '音', pinyin: 'yīn',  fontSize: 120 }
+    { char: '永', pinyin: 'yǒng', meaning: 'eterno (para sempre)', fontSize: 120 },
+    { char: '字', pinyin: 'zì',   meaning: 'caractere (letra)', fontSize: 120 },
+    { char: '拼', pinyin: 'pīn',  meaning: 'juntar (montar)', fontSize: 120 },
+    { char: '音', pinyin: 'yīn',  meaning: 'som (sons)', fontSize: 120 }
   ];
 
   function normalize(list) {
@@ -27,6 +34,7 @@
       return {
         char: w.char.charAt(0),
         pinyin: w.pinyin || '',
+        meaning: w.meaning || '',   // 汉字对应的葡语释义（显示在汉字旁）
         fontSize: w.fontSize || 120
       };
     });
@@ -81,6 +89,38 @@
     try { global.localStorage.removeItem(LS_KEY); } catch (e) {}
   }
 
+  // ---------- 页面说明语言（可定制） ----------
+  function normUi(o) {
+    o = o || {};
+    return {
+      hintZh: o.hintZh || DEFAULT_UI.hintZh,
+      hintPt: o.hintPt || DEFAULT_UI.hintPt
+    };
+  }
+  // 取生效的说明文字：预览模式本机 > 发布数据 > 本机 > 默认
+  function loadUi() {
+    try {
+      if (global.localStorage && global.localStorage.getItem(PREVIEW_KEY) === '1') {
+        var p = global.localStorage.getItem(UI_KEY);
+        if (p) return normUi(JSON.parse(p));
+      }
+    } catch (e) {}
+    if (global.UI_TEXT && (global.UI_TEXT.hintZh || global.UI_TEXT.hintPt)) {
+      return normUi(global.UI_TEXT);
+    }
+    try {
+      var raw = global.localStorage && global.localStorage.getItem(UI_KEY);
+      if (raw) return normUi(JSON.parse(raw));
+    } catch (e) {}
+    return normUi(DEFAULT_UI);
+  }
+  function saveUi(o) {
+    var ui = normUi(o);
+    global.localStorage.setItem(UI_KEY, JSON.stringify(ui));
+    global.localStorage.setItem(PREVIEW_KEY, '1');
+    return ui;
+  }
+
   // 判断当前用的是已发布数据还是本机测试数据
   function source() {
     if (Array.isArray(global.WORD_LIST) && global.WORD_LIST.length) return 'published';
@@ -93,9 +133,12 @@
 
   global.WordsStore = {
     DEFAULT_LIST: DEFAULT_LIST,
+    DEFAULT_UI: DEFAULT_UI,
     load: load,
     saveLocal: saveLocal,
     clearLocal: clearLocal,
+    loadUi: loadUi,
+    saveUi: saveUi,
     source: source,
     setPreview: setPreview,
     isPreview: isPreview
