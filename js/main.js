@@ -20,6 +20,9 @@
   var greeting  = document.getElementById('greeting');
   var targetEl  = document.getElementById('target-char');
   var pinyinEl  = document.getElementById('pinyin');
+  var meaningEl = document.getElementById('meaning');
+  var hintZhEl  = document.getElementById('hint-zh');
+  var hintPtEl  = document.getElementById('hint-pt');
   var submitBtn = document.getElementById('submit-btn');
   var nextBtn   = document.getElementById('next-btn');
   var feedback  = document.getElementById('feedback');
@@ -41,7 +44,6 @@
   // 这样无论高屏矮屏，示范字、提示、方块、田字格都在同一屏内，无需滚动。
   function computeLayout() {
     var availW = container.clientWidth || 320;
-    STAGE_W = availW;
 
     // 宽度约束：2 个方块 + 中间间距，刚好占满可用宽度
     var byWidth = Math.floor((availW - GAP) / 2);
@@ -64,6 +66,10 @@
     POOL_Y = 6;
     GRID_Y = POOL_Y + TILE * 2 + GAP + POOL_GAP;
     STAGE_H = GRID_Y + TILE * 2 + 6;
+
+    // 舞台宽度 = 内容实际宽度（2 块 + 间距），不再等于容器整宽。
+    // 配合容器 margin:0 auto，方块与田字格整体水平居中，不再靠左。
+    STAGE_W = TILE * 2 + GAP;
   }
 
   // 方块池内第 k 块（0..3）中心坐标，2×2 排列
@@ -93,6 +99,13 @@
       width: STAGE_W,
       height: STAGE_H
     });
+    // 舞台按内容宽度创建，此处显式居中，避免靠左
+    if (stage.content) {
+      stage.content.style.marginLeft = 'auto';
+      stage.content.style.marginRight = 'auto';
+    }
+    container.style.display = 'flex';
+    container.style.justifyContent = 'center';
     layer = new Konva.Layer();
     stage.add(layer);
 
@@ -344,10 +357,19 @@
 
   nextBtn.addEventListener('click', function () { startRound(); });
 
-  function startRound() {
+  // 只设置当前字与文字（含释义）。必须在测量布局前调用，
+  // 否则 header 高度变化会让舞台按旧高度创建、内容溢出遮挡提示。
+  function showCurrentHanzi() {
     currentHanzi = PD.pickRandomHanzi();
     targetEl.textContent = currentHanzi.char;
     pinyinEl.textContent = currentHanzi.pinyin;
+    // 汉字旁的葡语释义（后台可输入；没有就留空不显示）
+    if (meaningEl) meaningEl.textContent = currentHanzi.meaning || '';
+  }
+
+  function startRound(useCurrent) {
+    // useCurrent=true 时沿用已选好的字（首次进入已提前渲染文字），不再重复抽字
+    if (!useCurrent) showCurrentHanzi();
     feedback.innerHTML = '';
     submitBtn.classList.add('hidden');
     nextBtn.classList.add('hidden');
@@ -364,6 +386,14 @@
     }
     nameError.textContent = '';
     greeting.textContent = name + '，你好 / Olá, ' + name;
+    // 注入后台定制的页面说明语言
+    if (global.WordsStore && global.WordsStore.loadUi) {
+      var ui = global.WordsStore.loadUi();
+      if (hintZhEl) hintZhEl.textContent = ui.hintZh;
+      if (hintPtEl) hintPtEl.textContent = ui.hintPt;
+    }
+    // 先渲染汉字与释义，再显示页面、测量布局，保证 header 高度已稳定
+    showCurrentHanzi();
     overlay.classList.add('hidden');
     app.classList.remove('hidden');
 
@@ -373,7 +403,7 @@
       return;
     }
     initStage();
-    startRound();
+    startRound(true);   // 沿用上面已渲染的汉字，保证文字与方块一致
   }
 
   // 窗口尺寸变化（手机横竖屏切换、浏览器地址栏收起）时重排，
