@@ -26,7 +26,9 @@
 
   var seq = 0;                 // JSONP 回调序号
   var lastShown = false;       // 避免每次轮询重复弹出动画
-  var POLL_MS = 8000;          // 轮询间隔：8 秒（省 GAS 配额，50 人约 6 次/秒）
+  // 轮询间隔：30 秒。GAS 免费版每天约 2 万次执行，50 人同时在线时
+  // 8 秒轮询 = 每秒约 6 次、一天会爆额度；30 秒 + 达标即停，安全很多。
+  var POLL_MS = 30000;
   var pollTimer = null;
 
   // ---------- JSONP：静态页跨域调用 GAS 的唯一可靠方式 ----------
@@ -79,6 +81,9 @@
     var finished = data.finished || 0;
     var ranked = data.ranked || [];
     var show = !!cfg.forceShow || finished >= target;
+
+    // 达标即停轮询：比赛已结束，榜单不会有大变化，省 GAS 免费额度
+    if (finished >= target) stopPolling();
 
     if (summaryEl) {
       summaryEl.textContent = '已完成 ' + finished + ' / ' + target + ' 人' +
