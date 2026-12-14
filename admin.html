@@ -124,9 +124,39 @@
     <div id="uistatus" class="status"></div>
   </div>
 
+  <!-- 排行榜设置 -->
+  <div class="card">
+    <h2>④ 排行榜设置（50 人同时拼图）</h2>
+    <p style="font-size:13px;color:#556;margin:0 0 12px">
+      排行榜需要一个共用的「记账本」来收集所有人的成绩。按下面的步骤建好后，把网址填进来。
+      学生从点「开始」计时，拼对一个字就记一条；满目标人数后所有页面自动显示前 10 名。
+    </p>
+    <div class="ui-row">
+      <label>① Google 脚本网址（GAS Web App 地址，以 /exec 结尾）</label>
+      <input id="lb-url" type="text" placeholder="https://script.google.com/macros/s/xxxx/exec">
+    </div>
+    <div class="row" style="margin-top:6px">
+      <div class="f2"><label>目标完成人数（达到即自动显示榜单）</label><input id="lb-target" type="text" value="50"></div>
+      <div class="f2"><label>显示前几名</label><input id="lb-topn" type="text" value="10"></div>
+    </div>
+    <div class="mode">
+      <label><input type="checkbox" id="lb-force"> 强制显示榜单（测试用，未满人数也显示）</label>
+    </div>
+    <div class="bar" style="margin-top:12px">
+      <button id="btn-lb-save" class="primary">保存排行榜设置</button>
+      <button id="btn-lb-test" class="ghost">测试连接</button>
+      <button id="btn-lb-reset" class="danger">清空所有成绩</button>
+    </div>
+    <div id="lbstatus" class="status"></div>
+    <div class="hintbox" style="margin-top:12px">
+      <b>网址</b>需要随发布文件一起给学生（点下方「下载发布文件」）；<b>人数 / 名次 / 强制显示</b>保存后立即写进记账本生效，不用重新发布。
+      清空成绩用于开始新一轮比赛。详细建表步骤见脚本文件 <code>google-apps-script/Code.gs</code> 顶部说明。
+    </div>
+  </div>
+
   <!-- 发布 -->
   <div class="card">
-    <h2>④ 给学生用时：发布词表</h2>
+    <h2>⑤ 给学生用时：发布词表</h2>
     <p style="font-size:13px;color:#556;margin:0 0 10px">
       <b>本地测试不用发布</b>：在上方录入后，直接点「打开前台测试」，前台立刻用你刚录入的字。<br>
       <b>要让学生看到</b>：点「下载发布文件」，把下载好的 <code>words.js</code> 放进 <code>js</code> 文件夹，覆盖同名文件即可。以后每次改词表，重复这一步（下载 → 覆盖）。
@@ -154,6 +184,40 @@
   var $ = function (id) { return document.getElementById(id); };
   var store = window.WordsStore;
   var list = [];
+
+  // ---------- 与 GAS 记账本通信（JSONP，后台页也能用） ----------
+  var LB_URL_KEY = 'hanziPuzzle_lbUrl_v1';
+  var lbSeq = 0;
+  function gasUrl() {
+    return ($('lb-url').value || '').trim();
+  }
+  function gasCall(action, extra, done) {
+    var url = gasUrl();
+    if (!/^https:\/\/script\.google\.com\//.test(url)) {
+      done({ ok: false, error: '请先填写有效的 GAS 网址' }); return;
+    }
+    var cb = '__hzAdm' + (++lbSeq) + '_' + Date.now();
+    var parts = ['action=' + encodeURIComponent(action), 'callback=' + cb];
+    Object.keys(extra || {}).forEach(function (k) {
+      parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(extra[k]));
+    });
+    var s = document.createElement('script');
+    var t = setTimeout(function () { fin({ ok: false, error: '连接超时' }); }, 12000);
+    function fin(d) {
+      clearTimeout(t);
+      try { delete window[cb]; } catch (e) { window[cb] = null; }
+      if (s.parentNode) s.parentNode.removeChild(s);
+      done(d || { ok: false });
+    }
+    window[cb] = function (d) { fin(d); };
+    s.onerror = function () { fin({ ok: false, error: '网络错误或网址不对' }); };
+    s.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + parts.join('&');
+    document.head.appendChild(s);
+  }
+  function lbMsg(text) {
+    $('lbstatus').textContent = text;
+    setTimeout(function () { if ($('lbstatus').textContent === text) $('lbstatus').textContent = ''; }, 3500);
+  }
 
   function load() { list = store.load().slice(); }
 
@@ -290,9 +354,11 @@
 
   function buildWordsFile() {
     var ui = store.loadUi();
-    return '/* 由后台生成 —— 发布词表 + 页面说明语言，请整体覆盖 js/words.js */\n' +
+    var url = ($('lb-url').value || '').trim();
+    return '/* 由后台生成 —— 发布词表 + 页面说明语言 + 排行榜网址，请整体覆盖 js/words.js */\n' +
            'window.WORD_LIST = ' + JSON.stringify(list, null, 2) + ';\n' +
-           'window.UI_TEXT = ' + JSON.stringify(ui, null, 2) + ';\n';
+           'window.UI_TEXT = ' + JSON.stringify(ui, null, 2) + ';\n' +
+           'window.LEADERBOARD_CONFIG = ' + JSON.stringify({ url: url }, null, 2) + ';\n';
   }
 
   // 一键下载 words.js，省去复制粘贴的麻烦
@@ -326,10 +392,67 @@
     window.open('index.html', '_blank');
   });
 
+  // ---------- 排行榜设置 ----------
+  function loadLbToForm() {
+    var url = '';
+    try { url = localStorage.getItem(LB_URL_KEY) || ''; } catch (e) {}
+    // 已发布文件里的网址优先回填，省得重填
+    if (!url && window.LEADERBOARD_CONFIG && window.LEADERBOARD_CONFIG.url) {
+      url = window.LEADERBOARD_CONFIG.url;
+    }
+    $('lb-url').value = url;
+    // 人数/名次/强制显示从 GAS 读回（若网址已填）
+    if (/^https:\/\/script\.google\.com\//.test(url)) {
+      gasUrlReadConfig();
+    }
+  }
+  function gasUrlReadConfig() {
+    gasCall('config', {}, function (d) {
+      if (d && d.ok && d.config) {
+        $('lb-target').value = d.config.target || 50;
+        $('lb-topn').value = d.config.topN || 10;
+        $('lb-force').checked = !!d.config.forceShow;
+      }
+    });
+  }
+  $('btn-lb-save').addEventListener('click', function () {
+    var url = gasUrl();
+    try { localStorage.setItem(LB_URL_KEY, url); } catch (e) {}
+    // 网址写进发布配置（需重新下载 words.js 才对学生生效）
+    var target = parseInt($('lb-target').value, 10) || 50;
+    var topN = parseInt($('lb-topn').value, 10) || 10;
+    var force = $('lb-force').checked ? 'true' : 'false';
+    // 人数/名次/强制显示直接写进 GAS（立即生效）
+    gasCall('setconfig', { key: 'target', value: target }, function (a) {
+      gasCall('setconfig', { key: 'topN', value: topN }, function (b) {
+        gasCall('setconfig', { key: 'forceShow', value: force }, function (c) {
+          if (a && a.ok && b && b.ok && c && c.ok) {
+            lbMsg('已保存。人数/名次/显示开关立即生效；网址请点「下载发布文件」后覆盖 words.js 才对学生生效。');
+          } else {
+            lbMsg('已保存到本机，但写入记账本失败——请先「测试连接」确认网址正确、且脚本已部署为「任何人可访问」。');
+          }
+        });
+      });
+    });
+  });
+  $('btn-lb-test').addEventListener('click', function () {
+    gasCall('ping', {}, function (d) {
+      if (d && d.ok) { lbMsg('连接成功 ✓ 记账本正常（' + (d.msg || 'pong') + '）'); gasUrlReadConfig(); }
+      else lbMsg('连接失败：' + ((d && d.error) || '未知错误'));
+    });
+  });
+  $('btn-lb-reset').addEventListener('click', function () {
+    if (!confirm('确定清空所有成绩吗？此操作不可恢复，用于开始新一轮比赛。')) return;
+    gasCall('reset', {}, function (d) {
+      lbMsg(d && d.ok ? '已清空所有成绩，可以开始新一轮。' : ('清空失败：' + ((d && d.error) || '未知错误')));
+    });
+  });
+
   load();
   render();
   initMode();
   loadUiToForm();
+  loadLbToForm();
 })();
 </script>
 </body>
