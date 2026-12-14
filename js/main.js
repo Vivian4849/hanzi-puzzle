@@ -37,13 +37,30 @@
 
   var GRID_COLOR = '#d6452c';   // 田字格红色（截图中为红色线框）
 
-  // 依据容器实际宽度计算布局；竖屏手机优先
+  // 一屏自适应：方块尺寸同时受「宽度」和「剩余高度」约束，取较小值。
+  // 这样无论高屏矮屏，示范字、提示、方块、田字格都在同一屏内，无需滚动。
   function computeLayout() {
     var availW = container.clientWidth || 320;
     STAGE_W = availW;
-    // 让 2 个方块 + 间距刚好占满可用宽度
-    TILE = Math.max(90, Math.floor((availW - GAP) / 2));
-    // 舞台高度：上排方块(2行) + 间隔 + 田字格(2行)
+
+    // 宽度约束：2 个方块 + 中间间距，刚好占满可用宽度
+    var byWidth = Math.floor((availW - GAP) / 2);
+
+    // 高度约束：量出拼图板容器实际分到的高度，反推方块能有多大。
+    // 舞台固定开销 = 顶部留白 + 方块池自身间距 + 方块区与田字格间距 + 底部留白
+    var fixedV = 6 + GAP + POOL_GAP + 6;
+    var board = container.parentElement;   // .board-scroll（flex:1，高度已确定）
+    var availH = 0;
+    if (board && board.clientHeight) availH = board.clientHeight;
+    if (!availH && global.innerHeight) {
+      // 兜底：容器还没布局好时，用视口高度粗估（留给头部与按钮约 260px）
+      availH = Math.max(200, global.innerHeight - 260);
+    }
+    var byHeight = Math.floor((availH - fixedV) / 4);
+
+    // 取较小值；设下限避免极端矮屏上小到无法操作
+    TILE = Math.max(52, Math.min(byWidth, byHeight));
+
     POOL_Y = 6;
     GRID_Y = POOL_Y + TILE * 2 + GAP + POOL_GAP;
     STAGE_H = GRID_Y + TILE * 2 + 6;
@@ -358,6 +375,28 @@
     initStage();
     startRound();
   }
+
+  // 窗口尺寸变化（手机横竖屏切换、浏览器地址栏收起）时重排，
+  // 保持当前汉字与“已开始”状态，只按新尺寸重算方块大小和位置。
+  var resizeTimer = null;
+  global.addEventListener('resize', function () {
+    if (!stage || app.classList.contains('hidden')) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      var oldW = STAGE_W, oldH = STAGE_H;
+      computeLayout();
+      if (TILE <= 0 || (STAGE_W === oldW && STAGE_H === oldH)) return;
+      stage.size({ width: STAGE_W, height: STAGE_H });
+      stage.getLayers().forEach(function (l) { l.destroy(); });
+      layer = new Konva.Layer();
+      stage.add(layer);
+      drawTianzige();
+      if (currentHanzi) {
+        buildBlocks(currentHanzi);
+        layer.batchDraw();
+      }
+    }, 180);
+  });
 
   startBtn.addEventListener('click', tryStart);
   nameInput.addEventListener('keydown', function (e) {
