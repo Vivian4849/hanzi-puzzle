@@ -1,8 +1,58 @@
-/* ============================================================
- * words.js —— 已发布的汉字词表
- * ------------------------------------------------------------
- * 这个文件由后台 admin.html 的「发布到前台」按钮生成。
- * 当前为空数组：表示未发布，前台会使用本机录入(localStorage)或默认字表。
- * 本地测试时保持空即可；部署到 GitHub Pages 前，用后台发布一次覆盖本文件。
- * ============================================================ */
-window.WORD_LIST = [];
+/* 由后台生成 —— 发布词表，请整体覆盖 js/words.js */
+window.WORD_LIST = [
+  {
+    "char": "你",
+    "pinyin": "nǐ",
+    "fontSize": 120
+  },
+  {
+    "char": "好",
+    "pinyin": "hǎo",
+    "fontSize": 120
+  },
+  {
+    "char": "谢",
+    "pinyin": "xiè",
+    "fontSize": 120
+  },
+  {
+    "char": "再",
+    "pinyin": "zài",
+    "fontSize": 120
+  },
+  {
+    "char": "见",
+    "pinyin": "jiàn",
+    "fontSize": 120
+  },
+  {
+    "char": "我",
+    "pinyin": "wǒ",
+    "fontSize": 120
+  },
+  {
+    "char": "是",
+    "pinyin": "shì",
+    "fontSize": 120
+  },
+  {
+    "char": "葡",
+    "pinyin": "pú",
+    "fontSize": 120
+  },
+  {
+    "char": "萄",
+    "pinyin": "táo",
+    "fontSize": 120
+  },
+  {
+    "char": "牙",
+    "pinyin": "yá",
+    "fontSize": 120
+  },
+  {
+    "char": "人",
+    "pinyin": "rén",
+    "fontSize": 120
+  }
+];
