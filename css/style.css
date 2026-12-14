@@ -1,0 +1,145 @@
+/* ============================================================
+ * style.css —— 汉字拼图学习工具（手机竖屏版）
+ * 白色背景，窄屏优先，从上到下：拼音+汉字 → 提示 → 方块区 → 田字格
+ * ============================================================ */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', Arial, 'Microsoft YaHei', sans-serif;
+  background: #ffffff;                 /* 白色背景 */
+  color: #1a1a1a;
+  line-height: 1.6;
+  -webkit-tap-highlight-color: transparent;
+}
+.hidden { display: none !important; }
+
+/* ---------- 姓名输入覆盖层 ---------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 48, 76, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+.overlay-card {
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(20, 40, 70, 0.25);
+  padding: 32px 26px 26px;
+  width: min(94vw, 420px);
+  text-align: center;
+}
+.overlay-card h1 { margin: 0 0 4px; font-size: 28px; color: #23384f; }
+.overlay-card .subtitle { margin: 0 0 22px; color: #7a8699; font-size: 14px; }
+.overlay-card label {
+  display: block;
+  text-align: left;
+  font-size: 14px;
+  margin-bottom: 8px;
+  color: #445;
+}
+.overlay-card input {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 16px;
+  border: 1.5px solid #c7d2e2;
+  border-radius: 10px;
+  outline: none;
+}
+.overlay-card input:focus { border-color: #4a90e2; }
+.error-text { color: #d0553b; font-size: 13px; min-height: 18px; margin: 10px 0 0; }
+
+/* ---------- 按钮 ---------- */
+.btn {
+  cursor: pointer;
+  border: none;
+  border-radius: 9px;
+  font-size: 15px;
+  padding: 11px 20px;
+  transition: background .2s ease, transform .08s ease;
+  touch-action: manipulation;
+}
+.btn:active { transform: translateY(1px); }
+.btn-primary {
+  background: #4a90e2;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(74, 144, 226, 0.35);
+}
+.btn-primary:hover { background: #3a7fc9; }
+.overlay-card .btn { width: 100%; margin-top: 18px; padding: 13px; font-size: 16px; }
+
+/* ---------- 主界面（手机竖屏，限宽居中） ---------- */
+.app {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 16px 14px 32px;
+  background: #fff;
+}
+.app-header { text-align: center; }
+.greeting { font-size: 14px; color: #5a6b82; margin-bottom: 4px; }
+
+/* 拼音在上，汉字在下 */
+.target-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+}
+.pinyin {
+  font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  font-size: 24px;
+  color: #1a1a1a;
+  margin-bottom: 2px;
+}
+.target-char {
+  font-family: '方正楷体', 'FZKai-Z03', 'KaiTi', 'STKaiti', serif;
+  font-size: 84px;
+  color: #1a1a1a;
+}
+
+.hint { margin: 12px auto 4px; font-size: 15px; color: #1a1a1a; max-width: 22em; }
+.hint.pt { color: #7a8699; font-size: 12px; margin-top: 4px; }
+
+/* “拼图方块放置区”标题 */
+.pool-title {
+  font-family: '方正楷体', 'FZKai-Z03', 'KaiTi', 'STKaiti', serif;
+  font-size: 38px;
+  color: #1a1a1a;
+  margin: 26px 0 18px;
+}
+
+/* ---------- 拼图板（宽度自适应，舞台按容器宽度计算） ---------- */
+.board-scroll { width: 100%; }
+.konva-container {
+  width: 100%;
+  margin: 0 auto;
+  background: #ffffff;
+  border-radius: 10px;
+  overflow: hidden;
+  touch-action: none;              /* 手机拖拽方块时禁止页面滚动干扰 */
+}
+
+/* ---------- 按钮与反馈 ---------- */
+.controls { text-align: center; margin-top: 20px; min-height: 46px; }
+.controls .btn { margin: 0 5px; }
+.feedback { text-align: center; min-height: 56px; margin-top: 12px; font-size: 17px; }
+.feedback .ok { color: #2a8a4a; font-weight: 600; }
+.feedback .no { color: #c9663a; font-weight: 600; }
+.feedback .sub {
+  display: block;
+  font-size: 14px;
+  color: #7a8699;
+  font-weight: 400;
+  margin-top: 2px;
+}
+
+@media (max-width: 360px) {
+  .target-char { font-size: 70px; }
+  .pool-title { font-size: 32px; }
+  .hint { font-size: 14px; }
+}
