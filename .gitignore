@@ -1,0 +1,6 @@
+# WorkBuddy 图片处理缓存，不是站点资源
+*.miora
+
+# 系统杂项
+.DS_Store
+Thumbs.db
