@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>汉字拼图学习工具 · Hanzi Puzzle</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ===== 姓名输入覆盖层 ===== -->
+  <div id="name-overlay" class="overlay">
+    <div class="overlay-card">
+      <h1>汉字拼图</h1>
+      <p class="subtitle">Hanzi Puzzle · 汉字拼图学习工具</p>
+      <label for="name-input">请输入你的名字 / Digite seu nome:</label>
+      <input id="name-input" type="text" placeholder="例如：小明 / Ex.: Ana" maxlength="20" autocomplete="off">
+      <button id="start-btn" class="btn btn-primary" type="button">开始 / Começar</button>
+      <p id="name-error" class="error-text"></p>
+    </div>
+  </div>
+
+  <!-- ===== 主界面 ===== -->
+  <div id="app" class="app hidden">
+
+    <header class="app-header">
+      <div id="greeting" class="greeting"></div>
+      <div class="target-row">
+        <span id="pinyin" class="pinyin"></span>
+        <span id="target-char" class="target-char"></span>
+      </div>
+      <p class="hint zh">请将下面的方块放到底部的田字格中，并通过旋转方向拼成一个完整正确的汉字。</p>
+      <p class="hint pt">Por favor, arraste os blocos abaixo para a grade no fim e gire-os para formar um caractere chinês completo e correto.</p>
+      <p class="pool-title">拼图方块放置区</p>
+    </header>
+
+    <div class="board-scroll">
+      <div id="konva-container" class="konva-container"></div>
+    </div>
+
+    <div class="controls">
+      <button id="submit-btn" class="btn btn-primary hidden" type="button">提交 / Enviar</button>
+      <button id="next-btn" class="btn btn-primary hidden" type="button">再来一个 / Outro caractere</button>
+    </div>
+
+    <div id="feedback" class="feedback" aria-live="polite"></div>
+  </div>
+
+  <!-- Konva.js（CDN） -->
+  <script src="https://cdn.jsdelivr.net/npm/konva@9/konva.min.js"></script>
+  <!-- 发布词表（后台“发布到前台”生成；本地未发布时文件可不存在） -->
+  <script src="js/words.js"></script>
+  <script src="js/words-store.js"></script>
+  <script src="js/puzzle.js"></script>
+  <script src="js/tts.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
