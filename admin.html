@@ -47,7 +47,14 @@
   th { font-size: 12px; color: #8894a6; font-weight: 600; }
   td .zi { font-family: 'KaiTi','STKaiti',serif; font-size: 26px; }
   td .py { color: #2c6fbb; }
+  td .mean { color: #b3562f; font-size: 13px; }
   .ops button { padding: 5px 9px; font-size: 12px; margin-right: 4px; }
+  /* 行内编辑：把单元格换成输入框 */
+  .edit-input { width: 100%; font-size: 14px; padding: 5px 7px; border: 1.5px solid #4a90e2; border-radius: 6px; outline: none; }
+  /* 说明语言 textarea */
+  textarea.ui-area { width: 100%; min-height: 62px; padding: 10px 12px; font-size: 14px; border: 1.5px solid #c7d2e2; border-radius: 8px; outline: none; resize: vertical; line-height: 1.5; }
+  textarea.ui-area:focus { border-color: #4a90e2; }
+  .ui-row { margin-bottom: 12px; }
   .empty { color: #99a; font-size: 14px; padding: 14px 0; }
   .bar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
   .status { font-size: 13px; margin-top: 10px; color: #2a8a4a; min-height: 20px; }
@@ -61,7 +68,7 @@
 <body>
 <div class="wrap">
   <h1>汉字词表录入后台</h1>
-  <p class="lead">录入要练习的汉字和拼音 → 本机保存用于测试 → 发布后前台 <code>index.html</code> 按此顺序出题。</p>
+  <p class="lead">录入汉字、拼音和葡语释义 → 本机保存用于测试 → 发布后前台 <code>index.html</code> 按此顺序出题。每字的葡语释义会显示在汉字旁边。</p>
 
   <!-- 录入 -->
   <div class="card">
@@ -69,8 +76,10 @@
     <div class="row">
       <div class="f1"><label>汉字（每次一个字）</label><input id="in-char" type="text" maxlength="2" placeholder="如：永"></div>
       <div class="f2"><label>拼音（带声调）</label><input id="in-pinyin" type="text" placeholder="如：yǒng"></div>
+      <div class="f2"><label>葡语释义（显示在汉字旁）</label><input id="in-meaning" type="text" placeholder="如：eterno (para sempre)"></div>
       <button id="btn-add" class="primary">添加</button>
     </div>
+    <div class="hintbox">葡语释义可留空；填写后会显示在前台示范汉字下方。之后可在词表里随时点「编辑」修改。</div>
     <div class="mode">
       <span>出题顺序：</span>
       <label><input type="radio" name="mode" value="order" checked> 按录入顺序（前后台一致）</label>
@@ -83,7 +92,7 @@
   <div class="card">
     <h2>② 当前词表 <span id="count" style="color:#8894a6;font-size:13px;font-weight:400"></span></h2>
     <table id="tbl">
-      <thead><tr><th style="width:56px">序号</th><th>汉字</th><th>拼音</th><th style="width:190px">操作</th></tr></thead>
+      <thead><tr><th style="width:44px">序号</th><th style="width:60px">汉字</th><th style="width:110px">拼音</th><th>葡语释义</th><th style="width:210px">操作</th></tr></thead>
       <tbody id="tbody"></tbody>
     </table>
     <div id="empty" class="empty hidden">词表为空，请先在上方添加汉字。</div>
@@ -94,9 +103,30 @@
     <div id="status" class="status"></div>
   </div>
 
+  <!-- 页面说明语言 -->
+  <div class="card">
+    <h2>③ 页面说明语言（可定制）</h2>
+    <p style="font-size:13px;color:#556;margin:0 0 12px">
+      这里控制前台页面显示的操作提示文字。改完点「保存说明文字」，再用下面的「下载发布文件」发布，学生端才会更新。
+    </p>
+    <div class="ui-row">
+      <label>中文提示</label>
+      <textarea id="ui-zh" class="ui-area" placeholder="请输入中文操作提示"></textarea>
+    </div>
+    <div class="ui-row">
+      <label>葡语提示（页面说明语言）</label>
+      <textarea id="ui-pt" class="ui-area" placeholder="Por favor, digite a instrução em português"></textarea>
+    </div>
+    <div class="bar" style="margin-top:6px">
+      <button id="btn-save-ui" class="primary">保存说明文字</button>
+      <button id="btn-reset-ui" class="ghost">恢复默认</button>
+    </div>
+    <div id="uistatus" class="status"></div>
+  </div>
+
   <!-- 发布 -->
   <div class="card">
-    <h2>③ 给学生用时：发布词表</h2>
+    <h2>④ 给学生用时：发布词表</h2>
     <p style="font-size:13px;color:#556;margin:0 0 10px">
       <b>本地测试不用发布</b>：在上方录入后，直接点「打开前台测试」，前台立刻用你刚录入的字。<br>
       <b>要让学生看到</b>：点「下载发布文件」，把下载好的 <code>words.js</code> 放进 <code>js</code> 文件夹，覆盖同名文件即可。以后每次改词表，重复这一步（下载 → 覆盖）。
@@ -138,13 +168,41 @@
         '<td>' + (i + 1) + '</td>' +
         '<td><span class="zi">' + escapeHtml(w.char) + '</span></td>' +
         '<td><span class="py">' + escapeHtml(w.pinyin) + '</span></td>' +
+        '<td><span class="mean">' + (w.meaning ? escapeHtml(w.meaning) : '<span style="color:#bcc">（未填）</span>') + '</span></td>' +
         '<td class="ops">' +
-          '<button class="ghost" data-act="up" data-i="' + i + '">↑上移</button>' +
-          '<button class="ghost" data-act="down" data-i="' + i + '">↓下移</button>' +
+          '<button class="ghost" data-act="edit" data-i="' + i + '">编辑</button>' +
+          '<button class="ghost" data-act="up" data-i="' + i + '">↑</button>' +
+          '<button class="ghost" data-act="down" data-i="' + i + '">↓</button>' +
           '<button class="danger" data-act="del" data-i="' + i + '">删除</button>' +
         '</td>';
       tb.appendChild(tr);
     });
+  }
+
+  // 行内编辑：把某一行换成输入框，保存后写回列表
+  function startEdit(i) {
+    var tr = $('tbody').children[i];
+    if (!tr) return;
+    var w = list[i];
+    var tds = tr.children;
+    tds[1].innerHTML = '<input class="edit-input" data-f="char" maxlength="2" value="' + escapeHtml(w.char) + '">';
+    tds[2].innerHTML = '<input class="edit-input" data-f="pinyin" value="' + escapeHtml(w.pinyin) + '">';
+    tds[3].innerHTML = '<input class="edit-input" data-f="meaning" value="' + escapeHtml(w.meaning || '') + '" placeholder="葡语释义">';
+    tds[4].innerHTML =
+      '<button class="primary" data-act="save" data-i="' + i + '">保存</button>' +
+      '<button class="ghost" data-act="cancel" data-i="' + i + '">取消</button>';
+  }
+
+  function saveEdit(i) {
+    var tr = $('tbody').children[i];
+    if (!tr) return;
+    var ins = tr.querySelectorAll('input[data-f]');
+    for (var k = 0; k < ins.length; k++) {
+      var f = ins[k].getAttribute('data-f');
+      list[i][f] = ins[k].value.trim();
+      if (f === 'char' && !list[i][f]) list[i][f] = '?';
+    }
+    persist('已保存修改');
   }
 
   function escapeHtml(s) {
@@ -179,13 +237,15 @@
   $('btn-add').addEventListener('click', function () {
     var ch = $('in-char').value.trim();
     var py = $('in-pinyin').value.trim();
+    var mn = $('in-meaning').value.trim();
     if (!ch) { alert('请填写汉字'); return; }
-    list.push({ char: ch.charAt(0), pinyin: py, fontSize: 120 });
-    $('in-char').value = ''; $('in-pinyin').value = '';
+    list.push({ char: ch.charAt(0), pinyin: py, meaning: mn, fontSize: 120 });
+    $('in-char').value = ''; $('in-pinyin').value = ''; $('in-meaning').value = '';
     $('in-char').focus();
     persist('已添加：' + ch.charAt(0));
   });
-  $('in-pinyin').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-add').click(); });
+  $('in-pinyin').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('in-meaning').focus(); });
+  $('in-meaning').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-add').click(); });
   $('in-char').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('in-pinyin').focus(); });
 
   $('tbody').addEventListener('click', function (e) {
@@ -193,7 +253,10 @@
     if (!btn) return;
     var i = parseInt(btn.getAttribute('data-i'), 10);
     var act = btn.getAttribute('data-act');
-    if (act === 'del') { list.splice(i, 1); persist('已删除'); }
+    if (act === 'edit') { startEdit(i); }
+    else if (act === 'save') { saveEdit(i); }
+    else if (act === 'cancel') { render(); }
+    else if (act === 'del') { list.splice(i, 1); persist('已删除'); }
     else if (act === 'up' && i > 0) { var t = list[i - 1]; list[i - 1] = list[i]; list[i] = t; persist('已上移'); }
     else if (act === 'down' && i < list.length - 1) { var t2 = list[i + 1]; list[i + 1] = list[i]; list[i] = t2; persist('已下移'); }
   });
@@ -208,9 +271,28 @@
     persist('已清空');
   });
 
+  // ---------- 页面说明语言 ----------
+  function loadUiToForm() {
+    var ui = store.loadUi();
+    $('ui-zh').value = ui.hintZh;
+    $('ui-pt').value = ui.hintPt;
+  }
+  $('btn-save-ui').addEventListener('click', function () {
+    store.saveUi({ hintZh: $('ui-zh').value, hintPt: $('ui-pt').value });
+    $('uistatus').textContent = '说明文字已保存（本机预览生效；发布后学生端更新）';
+    setTimeout(function () { $('uistatus').textContent = ''; }, 2600);
+  });
+  $('btn-reset-ui').addEventListener('click', function () {
+    $('ui-zh').value = store.DEFAULT_UI.hintZh;
+    $('ui-pt').value = store.DEFAULT_UI.hintPt;
+    $('uistatus').textContent = '已填入默认文字，记得点「保存说明文字」';
+  });
+
   function buildWordsFile() {
-    return '/* 由后台生成 —— 发布词表，请整体覆盖 js/words.js */\n' +
-           'window.WORD_LIST = ' + JSON.stringify(list, null, 2) + ';\n';
+    var ui = store.loadUi();
+    return '/* 由后台生成 —— 发布词表 + 页面说明语言，请整体覆盖 js/words.js */\n' +
+           'window.WORD_LIST = ' + JSON.stringify(list, null, 2) + ';\n' +
+           'window.UI_TEXT = ' + JSON.stringify(ui, null, 2) + ';\n';
   }
 
   // 一键下载 words.js，省去复制粘贴的麻烦
@@ -247,6 +329,7 @@
   load();
   render();
   initMode();
+  loadUiToForm();
 })();
 </script>
 </body>
