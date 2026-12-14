@@ -7,3 +7,5 @@
  * ============================================================ */
 window.WORD_LIST = [];
 window.UI_TEXT = null;
+/* 排行榜：url 填 Google 脚本网址后启用；由后台「下载发布文件」生成 */
+window.LEADERBOARD_CONFIG = { url: '' };
