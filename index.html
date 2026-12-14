@@ -44,6 +44,20 @@
     </div>
 
     <div id="feedback" class="feedback" aria-live="polite"></div>
+
+    <!-- ===== 排行榜入口（启用时显示） ===== -->
+    <button id="rank-open" class="rank-open hidden" type="button">🏆 排行榜 / Ranking</button>
+  </div>
+
+  <!-- ===== 排行榜面板（达标自动弹出 / 手动点开） ===== -->
+  <div id="rank-board" class="overlay rank-overlay hidden">
+    <div class="overlay-card rank-card">
+      <h1>🏆 排行榜</h1>
+      <p id="rank-summary" class="rank-summary"></p>
+      <ol id="rank-list" class="rank-list"></ol>
+      <p id="rank-status" class="rank-status"></p>
+      <button id="rank-close" class="btn btn-primary" type="button">关闭 / Fechar</button>
+    </div>
   </div>
 
   <!-- Konva.js（CDN） -->
@@ -53,6 +67,7 @@
   <script src="js/words-store.js"></script>
   <script src="js/puzzle.js"></script>
   <script src="js/tts.js"></script>
+  <script src="js/leaderboard.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
