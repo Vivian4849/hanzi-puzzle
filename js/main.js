@@ -10,6 +10,12 @@
   var PD = global.PuzzleData;
   var TTS = global.TTS;
   var Sound = global.Sound;
+  var LB = global.Leaderboard;
+
+  // 排行榜：用时计时（从点「开始」那一刻算起）
+  var roundStartAt = 0;
+  var submittedThisRound = false;   // 同一轮只上报一次，避免重复提交刷榜
+  var playerName = '';
 
   // ---------- DOM ----------
   var overlay   = document.getElementById('name-overlay');
@@ -346,6 +352,15 @@
         if (rb) rb.hide();
       });
       layer.batchDraw();
+
+      // ---------- 上报成绩到排行榜（每轮只记一次） ----------
+      if (LB && LB.enabled && !submittedThisRound && playerName) {
+        submittedThisRound = true;
+        var elapsed = Date.now() - roundStartAt;
+        LB.submit(playerName, elapsed, currentHanzi.char, function (ok) {
+          if (!ok) submittedThisRound = false;  // 失败允许重试，不白白丢一次成绩
+        });
+      }
     } else {
       feedback.innerHTML =
         '<div class="no">还差一点点，调整一下方块的位置和方向再试试吧～</div>' +
@@ -373,6 +388,9 @@
     feedback.innerHTML = '';
     submitBtn.classList.add('hidden');
     nextBtn.classList.add('hidden');
+    // 每轮从零计时，允许重新上报
+    roundStartAt = Date.now();
+    submittedThisRound = false;
     buildBlocks(currentHanzi);
   }
 
@@ -385,6 +403,7 @@
       return;
     }
     nameError.textContent = '';
+    playerName = name;
     greeting.textContent = name + '，你好 / Olá, ' + name;
     // 注入后台定制的页面说明语言
     if (global.WordsStore && global.WordsStore.loadUi) {
@@ -404,6 +423,13 @@
     }
     initStage();
     startRound(true);   // 沿用上面已渲染的汉字，保证文字与方块一致
+
+    // 排行榜：显示入口、启动轮询（启用时）
+    if (LB && LB.enabled) {
+      var rankOpen = document.getElementById('rank-open');
+      if (rankOpen) rankOpen.classList.remove('hidden');
+      LB.startPolling();
+    }
   }
 
   // 窗口尺寸变化（手机横竖屏切换、浏览器地址栏收起）时重排，
@@ -432,5 +458,21 @@
   nameInput.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') tryStart();
   });
+
+  // ---------- 排行榜面板开关 ----------
+  var rankBoard = document.getElementById('rank-board');
+  var rankOpen  = document.getElementById('rank-open');
+  var rankClose = document.getElementById('rank-close');
+  if (rankOpen) rankOpen.addEventListener('click', function () {
+    if (LB) LB.refresh(true);
+    if (rankBoard) rankBoard.classList.remove('hidden');
+  });
+  if (rankClose) rankClose.addEventListener('click', function () {
+    if (rankBoard) rankBoard.classList.add('hidden');
+  });
+  // 达标自动弹出：leaderboard.js 会在 render 里移除 hidden，这里监听一下确保可见
+  if (rankBoard && LB) {
+    global.addEventListener('hzrank:show', function () { rankBoard.classList.remove('hidden'); });
+  }
 
 })(window);
