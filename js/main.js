@@ -1,0 +1,367 @@
+/* ============================================================
+ * main.js —— 汉字拼图核心交互（手机竖屏版）
+ * 上层：目标汉字 → 方块放置区；下层：田字格
+ * 方块中心圆形箭头按钮点击旋转 90°，旋转严格落在 0/90/180/270
+ * 方块边长 = 格子边长，四块归位后无缝拼成完整汉字
+ * ============================================================ */
+(function (global) {
+  'use strict';
+
+  var PD = global.PuzzleData;
+  var TTS = global.TTS;
+  var Sound = global.Sound;
+
+  // ---------- DOM ----------
+  var overlay   = document.getElementById('name-overlay');
+  var nameInput = document.getElementById('name-input');
+  var startBtn  = document.getElementById('start-btn');
+  var nameError = document.getElementById('name-error');
+  var app       = document.getElementById('app');
+  var greeting  = document.getElementById('greeting');
+  var targetEl  = document.getElementById('target-char');
+  var pinyinEl  = document.getElementById('pinyin');
+  var submitBtn = document.getElementById('submit-btn');
+  var nextBtn   = document.getElementById('next-btn');
+  var feedback  = document.getElementById('feedback');
+  var container = document.getElementById('konva-container');
+
+  // ---------- 布局：按屏宽自适应，方块边长 = 格子边长 ----------
+  var stage, layer;
+  var blocks = [];              // 4 个 Konva.Group（图 + 旋转按钮）
+  var currentHanzi = null;
+  var TILE = 150;               // 方块 / 格子边长（运行时按屏宽计算）
+  var STAGE_W, STAGE_H;
+  var POOL_Y, GRID_Y;           // 方块池、田字格的舞台纵坐标
+  var GAP = 10;                 // 方块池内方块间距
+  var POOL_GAP = 26;            // 方块池与田字格之间的间距
+
+  var GRID_COLOR = '#d6452c';   // 田字格红色（截图中为红色线框）
+
+  // 依据容器实际宽度计算布局；竖屏手机优先
+  function computeLayout() {
+    var availW = container.clientWidth || 320;
+    STAGE_W = availW;
+    // 让 2 个方块 + 间距刚好占满可用宽度
+    TILE = Math.max(90, Math.floor((availW - GAP) / 2));
+    // 舞台高度：上排方块(2行) + 间隔 + 田字格(2行)
+    POOL_Y = 6;
+    GRID_Y = POOL_Y + TILE * 2 + GAP + POOL_GAP;
+    STAGE_H = GRID_Y + TILE * 2 + 6;
+  }
+
+  // 方块池内第 k 块（0..3）中心坐标，2×2 排列
+  function poolSlot(k) {
+    var col = k % 2, row = Math.floor(k / 2);
+    return {
+      x: col * (TILE + GAP) + TILE / 2,
+      y: POOL_Y + row * (TILE + GAP) + TILE / 2
+    };
+  }
+
+  // 田字格第 i 格中心与矩形
+  function gridRect(i) {
+    var col = i % 2, row = Math.floor(i / 2);
+    var x = col * TILE, y = GRID_Y + row * TILE;
+    return {
+      x: x, y: y, w: TILE, h: TILE,
+      cx: x + TILE / 2, cy: y + TILE / 2
+    };
+  }
+
+  // ---------- 舞台初始化（只做一次） ----------
+  function initStage() {
+    computeLayout();
+    stage = new Konva.Stage({
+      container: container,
+      width: STAGE_W,
+      height: STAGE_H
+    });
+    layer = new Konva.Layer();
+    stage.add(layer);
+
+    drawTianzige();
+    layer.draw();
+  }
+
+  // 底部田字格：红色外框 + 红色十字实线 + 红色对角虚线（如截图）
+  function drawTianzige() {
+    var gx = 0, gy = GRID_Y, side = TILE * 2;
+
+    layer.add(new Konva.Rect({
+      x: gx, y: gy, width: side, height: side,
+      fill: '#ffffff', stroke: GRID_COLOR, strokeWidth: 2,
+      listening: false
+    }));
+
+    // 十字实线
+    layer.add(new Konva.Line({
+      points: [gx + side / 2, gy, gx + side / 2, gy + side],
+      stroke: GRID_COLOR, strokeWidth: 1.2, listening: false
+    }));
+    layer.add(new Konva.Line({
+      points: [gx, gy + side / 2, gx + side, gy + side / 2],
+      stroke: GRID_COLOR, strokeWidth: 1.2, listening: false
+    }));
+
+    // 对角虚线
+    layer.add(new Konva.Line({
+      points: [gx, gy, gx + side, gy + side],
+      stroke: GRID_COLOR, strokeWidth: 1, dash: [6, 5], opacity: 0.75, listening: false
+    }));
+    layer.add(new Konva.Line({
+      points: [gx + side, gy, gx, gy + side],
+      stroke: GRID_COLOR, strokeWidth: 1, dash: [6, 5], opacity: 0.75, listening: false
+    }));
+  }
+
+  // 旋转箭头图片（透明底、红色、50%透明），按需异步加载
+  var arrowImage = null;
+
+  // 旋转按钮：使用用户提供的箭头图片（透明底/红色/50%透明），放在方块中心
+  function makeRotateButton(group) {
+    var btn = new Konva.Group({ x: 0, y: 0 });
+    var size = TILE * 0.42;
+    var imgNode = new Konva.Image({
+      name: 'rotateArrow',
+      x: -size / 2, y: -size / 2,
+      width: size, height: size
+    });
+    btn.add(imgNode);
+
+    // 图片只加载一次，所有方块共享同一个图片源
+    if (arrowImage) {
+      imgNode.image(arrowImage);
+    } else {
+      var loader = new Image();
+      loader.onload = function () {
+        arrowImage = loader;
+        blocks.forEach(function (g) {
+          var im = g.findOne('.rotateArrow');
+          if (im && !im.image()) { im.image(loader); }
+        });
+        layer.batchDraw();
+      };
+      loader.src = 'assets/rotate-arrow.png';
+    }
+
+    // 点击按钮：逆时针旋转 90°（箭头指向左，与图片方向一致）
+    btn.on('click tap', function (e) {
+      e.cancelBubble = true;
+      rotateBlock(group, -90);
+    });
+
+    return btn;
+  }
+
+  function rotateBlock(group, delta) {
+    var img = group.findOne('.piece');
+    if (!img) return;
+    var next = ((Math.round(img.rotation()) + delta) % 360 + 360) % 360;
+    img.rotation(next); // 永远落在 0/90/180/270，严格吸附
+    layer.batchDraw();
+  }
+
+  // ---------- 生成本轮 4 个方块 ----------
+  function buildBlocks(hanzi) {
+    blocks.forEach(function (b) { b.destroy(); });
+    blocks = [];
+
+    // 传入 TILE，使方块边长与田字格格子边长严格相等 → 无缝拼合
+    var pieces = PD.buildPuzzleImages(hanzi.char, hanzi.fontSize, TILE);
+
+    // 打乱象限出现顺序与方向
+    var order = [0, 1, 2, 3];
+    for (var i = order.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+    }
+
+    var loaded = 0;
+    pieces.forEach(function (piece, slotIndex) {
+      var img = new Image();
+      img.onload = function () {
+        var slot = order[slotIndex];
+        var pos = poolSlot(slot);
+
+        var group = new Konva.Group({
+          x: pos.x, y: pos.y, draggable: true
+        });
+
+        var pieceImg = new Konva.Image({
+          name: 'piece',
+          image: img,
+          x: -TILE / 2, y: -TILE / 2,
+          width: TILE, height: TILE,
+          offsetX: 0, offsetY: 0,
+          stroke: '#cfd6df', strokeWidth: 1   // 池中方块边界；入格后隐藏
+        });
+        // 绕自身中心旋转
+        pieceImg.offsetX(TILE / 2);
+        pieceImg.offsetY(TILE / 2);
+        pieceImg.x(0);
+        pieceImg.y(0);
+
+        var rots = [0, 90, 180, 270];
+        pieceImg.rotation(rots[Math.floor(Math.random() * 4)]);
+
+        group.add(pieceImg);
+
+        var btn = makeRotateButton(group);
+        btn.name('rotBtn');
+        group.add(btn);
+
+        group.correctQuadrant = piece.correctQuadrant;
+        group.gridIndex = null;
+        group.poolSlotIndex = slot;
+
+        group.on('dragstart', function () {
+          group.moveToTop();
+          group.shadowColor = '#000';
+          group.shadowBlur = 10;
+          group.shadowOpacity = 0.3;
+          layer.batchDraw();
+        });
+
+        group.on('dragend', function () {
+          group.shadowBlur = 0;
+          group.shadowOpacity = 0;
+          handleDrop(group);
+          layer.batchDraw();
+        });
+
+        layer.add(group);
+        blocks.push(group);
+        loaded++;
+        if (loaded === pieces.length) layer.batchDraw();
+      };
+      img.src = piece.dataURL;
+    });
+  }
+
+  // ---------- 拖拽落点处理 ----------
+  function handleDrop(group) {
+    var cx = group.x(), cy = group.y();
+    var target = null;
+    for (var i = 0; i < 4; i++) {
+      var r = gridRect(i);
+      if (cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h) {
+        target = i;
+        break;
+      }
+    }
+
+    if (target !== null) {
+      // 目标格若已有别的方块，把它移回方块池
+      blocks.forEach(function (b) {
+        if (b !== group && b.gridIndex === target) {
+          b.gridIndex = null;
+          var p = poolSlot(b.poolSlotIndex);
+          b.position({ x: p.x, y: p.y });
+        }
+      });
+      var g = gridRect(target);
+      group.position({ x: g.cx, y: g.cy }); // 吸附到格子中心
+      group.gridIndex = target;
+    } else {
+      group.gridIndex = null; // 放错留在原地，可继续调整
+    }
+
+    // 入格后隐藏方块边框（旋转按钮保留，方便继续调整方向），保证拼合无缝
+    blocks.forEach(function (b) {
+      var inGrid = b.gridIndex !== null;
+      var im = b.findOne('.piece');
+      if (im) im.stroke(inGrid ? 'transparent' : '#cfd6df');
+    });
+
+    refreshSubmit();
+  }
+
+  // 四格填满才显示「提交」
+  function refreshSubmit() {
+    var filled = [0, 1, 2, 3].every(function (i) {
+      return blocks.some(function (b) { return b.gridIndex === i; });
+    });
+    submitBtn.classList.toggle('hidden', !filled);
+  }
+
+  // ---------- 评判 ----------
+  function checkAnswer() {
+    for (var i = 0; i < 4; i++) {
+      var b = null;
+      for (var k = 0; k < blocks.length; k++) {
+        if (blocks[k].gridIndex === i) { b = blocks[k]; break; }
+      }
+      if (!b) return false;
+      if (b.correctQuadrant !== i) return false;
+      var img = b.findOne('.piece');
+      var rot = ((Math.round(img.rotation()) % 360) + 360) % 360;
+      if (rot !== 0) return false;
+    }
+    return true;
+  }
+
+  submitBtn.addEventListener('click', function () {
+    if (checkAnswer()) {
+      feedback.innerHTML =
+        '<div class="ok">太棒了！你拼对了！</div>' +
+        '<span class="sub">Muito bem! Você acertou!</span>';
+      // 先响正确音效，语音延后一点，避免两个声音重叠
+      if (Sound) Sound.playCorrect();
+      if (TTS) setTimeout(function () { TTS.speakChinese('太棒了！你拼对了！'); }, 800);
+      submitBtn.classList.add('hidden');
+      nextBtn.classList.remove('hidden');
+      // 拼对后隐藏旋转按钮，露出完整汉字
+      blocks.forEach(function (b) {
+        var rb = b.findOne('.rotBtn');
+        if (rb) rb.hide();
+      });
+      layer.batchDraw();
+    } else {
+      feedback.innerHTML =
+        '<div class="no">还差一点点，调整一下方块的位置和方向再试试吧～</div>' +
+        '<span class="sub">Quase lá! Ajuste a posição e a direção das peças e tente de novo.</span>';
+      // 错误只放提示音，不播放鼓励语音（可继续调整）
+      if (Sound) Sound.playWrong();
+    }
+  });
+
+  nextBtn.addEventListener('click', function () { startRound(); });
+
+  function startRound() {
+    currentHanzi = PD.pickRandomHanzi();
+    targetEl.textContent = currentHanzi.char;
+    pinyinEl.textContent = currentHanzi.pinyin;
+    feedback.innerHTML = '';
+    submitBtn.classList.add('hidden');
+    nextBtn.classList.add('hidden');
+    buildBlocks(currentHanzi);
+  }
+
+  // ---------- 姓名开始 ----------
+  function tryStart() {
+    var name = nameInput.value.trim();
+    if (!name) {
+      nameError.textContent = '请先输入名字 / Por favor, digite seu nome';
+      nameInput.focus();
+      return;
+    }
+    nameError.textContent = '';
+    greeting.textContent = name + '，你好 / Olá, ' + name;
+    overlay.classList.add('hidden');
+    app.classList.remove('hidden');
+
+    if (typeof Konva === 'undefined') {
+      feedback.innerHTML =
+        '<div class="no">组件加载失败，请连网后刷新页面 / Falha ao carregar. Verifique a conexão e recarregue.</div>';
+      return;
+    }
+    initStage();
+    startRound();
+  }
+
+  startBtn.addEventListener('click', tryStart);
+  nameInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') tryStart();
+  });
+
+})(window);
