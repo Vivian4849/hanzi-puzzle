@@ -186,6 +186,59 @@ body {
   margin-top: 1px;
 }
 
+/* ---------- 排行榜入口与面板 ---------- */
+.rank-open {
+  flex: 0 0 auto;
+  align-self: center;
+  margin-top: 4px;
+  padding: 5px 14px;
+  font-size: 13px;
+  color: #7a5a12;
+  background: #fff6da;
+  border: 1px solid #f0d988;
+  border-radius: 20px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.rank-open:active { transform: translateY(1px); }
+
+.rank-overlay { z-index: 1100; }
+.rank-card {
+  width: min(90vw, 400px);
+  max-height: 88vh;
+  overflow-y: auto;
+  text-align: center;
+  padding: 22px 14px 18px;
+}
+.rank-card h1 { font-size: 22px; margin: 0 0 6px; color: #7a5a12; }
+.rank-summary {
+  font-size: 13px; color: #5a6b82; margin: 0 0 12px;
+  padding: 6px 10px; background: #f8fafc; border-radius: 8px;
+}
+.rank-list {
+  list-style: none; margin: 0 0 10px; padding: 0;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.rk-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: 10px;
+  background: #f8fafc; border: 1px solid #eef2f8;
+  font-size: 15px;
+}
+.rk-row:nth-child(1) { background: #fff8e1; border-color: #f5e2a8; }
+.rk-row:nth-child(2) { background: #f5f7fa; }
+.rk-row:nth-child(3) { background: #fdf3ec; border-color: #f0d9c8; }
+.rk-rank  { flex: 0 0 52px; font-size: 16px; font-weight: 700; text-align: center; white-space: nowrap; }
+.rk-name  { flex: 1 1 auto; min-width: 0; text-align: left; font-weight: 600; overflow-wrap: break-word; }
+.rk-time  { flex: 0 0 76px; text-align: right; color: #2c6fbb; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.rk-empty { list-style: none; color: #99a; font-size: 14px; padding: 16px; }
+.rank-status { font-size: 12px; color: #c9663a; min-height: 16px; margin: 0 0 8px; }
+.rank-card .btn { width: 100%; margin-top: 6px; }
+@media (max-height: 700px) {
+  .rank-open { font-size: 12px; padding: 4px 12px; margin-top: 2px; }
+  .rk-row { padding: 7px 10px; font-size: 14px; }
+}
+
 /* ---------- 矮屏手机（如 360×640 / iPhone SE）再压紧一档 ---------- */
 @media (max-height: 700px) {
   .app { padding: 5px 10px 6px; }
