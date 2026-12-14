@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>汉字词表录入后台 · 汉字拼图</title>
+<style>
+  * { box-sizing: border-box; }
+  .hidden { display: none !important; }
+  body {
+    margin: 0; padding: 24px 16px 60px;
+    font-family: system-ui, -apple-system, 'Segoe UI', Arial, 'Microsoft YaHei', sans-serif;
+    background: #f2f6fc; color: #1a1a1a; line-height: 1.6;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .lead { color: #667; font-size: 14px; margin: 0 0 20px; }
+  .card {
+    background: #fff; border: 1px solid #e2e8f2; border-radius: 12px;
+    padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 4px 14px rgba(30,50,80,.05);
+  }
+  .card h2 { font-size: 17px; margin: 0 0 12px; }
+  label { display: block; font-size: 13px; color: #556; margin-bottom: 4px; }
+  input[type=text] {
+    padding: 10px 12px; font-size: 16px; border: 1.5px solid #c7d2e2;
+    border-radius: 8px; outline: none; width: 100%;
+  }
+  input[type=text]:focus { border-color: #4a90e2; }
+  .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .row .f1 { flex: 1 1 140px; }
+  .row .f2 { flex: 1 1 180px; }
+  button {
+    cursor: pointer; border: none; border-radius: 8px; font-size: 14px;
+    padding: 10px 16px; transition: background .2s, transform .08s;
+  }
+  button:active { transform: translateY(1px); }
+  .primary { background: #4a90e2; color: #fff; }
+  .primary:hover { background: #3a7fc9; }
+  .ghost { background: #eef2f8; color: #334; }
+  .ghost:hover { background: #e2e8f2; }
+  .danger { background: #fdecea; color: #c0392b; }
+  .danger:hover { background: #f9d9d4; }
+  .publish { background: #2a8a4a; color: #fff; }
+  .publish:hover { background: #237a40; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  th, td { padding: 8px 8px; border-bottom: 1px solid #edf1f7; text-align: left; }
+  th { font-size: 12px; color: #8894a6; font-weight: 600; }
+  td .zi { font-family: 'KaiTi','STKaiti',serif; font-size: 26px; }
+  td .py { color: #2c6fbb; }
+  .ops button { padding: 5px 9px; font-size: 12px; margin-right: 4px; }
+  .empty { color: #99a; font-size: 14px; padding: 14px 0; }
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .status { font-size: 13px; margin-top: 10px; color: #2a8a4a; min-height: 20px; }
+  .mode { display: flex; gap: 18px; align-items: center; margin-top: 10px; font-size: 14px; }
+  .mode label { margin: 0; display: inline-flex; align-items: center; gap: 5px; color: #334; }
+  .hintbox { font-size: 13px; color: #667; background: #f8fafc; border-left: 3px solid #4a90e2; padding: 10px 14px; border-radius: 0 8px 8px 0; margin-top: 12px; }
+  code { background: #eef2f8; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  a { color: #2c6fbb; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>汉字词表录入后台</h1>
+  <p class="lead">录入要练习的汉字和拼音 → 本机保存用于测试 → 发布后前台 <code>index.html</code> 按此顺序出题。</p>
+
+  <!-- 录入 -->
+  <div class="card">
+    <h2>① 添加汉字</h2>
+    <div class="row">
+      <div class="f1"><label>汉字（每次一个字）</label><input id="in-char" type="text" maxlength="2" placeholder="如：永"></div>
+      <div class="f2"><label>拼音（带声调）</label><input id="in-pinyin" type="text" placeholder="如：yǒng"></div>
+      <button id="btn-add" class="primary">添加</button>
+    </div>
+    <div class="mode">
+      <span>出题顺序：</span>
+      <label><input type="radio" name="mode" value="order" checked> 按录入顺序（前后台一致）</label>
+      <label><input type="radio" name="mode" value="random"> 随机抽字</label>
+    </div>
+    <div class="hintbox">顺序模式下，前台每完成一个字就自动进入词表的下一个；随机模式下每次随机抽一个。切换会同步保存到前台。</div>
+  </div>
+
+  <!-- 词表 -->
+  <div class="card">
+    <h2>② 当前词表 <span id="count" style="color:#8894a6;font-size:13px;font-weight:400"></span></h2>
+    <table id="tbl">
+      <thead><tr><th style="width:56px">序号</th><th>汉字</th><th>拼音</th><th style="width:190px">操作</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div id="empty" class="empty hidden">词表为空，请先在上方添加汉字。</div>
+    <div class="bar">
+      <button id="btn-clearlocal" class="ghost">恢复默认4字</button>
+      <button id="btn-clear" class="danger">清空词表</button>
+    </div>
+    <div id="status" class="status"></div>
+  </div>
+
+  <!-- 发布 -->
+  <div class="card">
+    <h2>③ 给学生用时：发布词表</h2>
+    <p style="font-size:13px;color:#556;margin:0 0 10px">
+      <b>本地测试不用发布</b>：在上方录入后，直接点「打开前台测试」，前台立刻用你刚录入的字。<br>
+      <b>要让学生看到</b>：点「下载发布文件」，把下载好的 <code>words.js</code> 放进 <code>js</code> 文件夹，覆盖同名文件即可。以后每次改词表，重复这一步（下载 → 覆盖）。
+    </p>
+    <div class="bar" style="margin-top:0">
+      <button id="btn-download" class="publish">↓ 下载发布文件 words.js</button>
+      <button id="btn-test" class="ghost">打开前台测试</button>
+    </div>
+    <div style="margin-top:10px">
+      <button id="btn-gen" class="ghost" style="font-size:12px;padding:6px 10px">或：生成代码手动复制</button>
+    </div>
+    <textarea id="out" readonly style="width:100%;height:130px;margin-top:10px;font-family:Consolas,monospace;font-size:12px;border:1px solid #dfe6f0;border-radius:8px;padding:10px;display:none"></textarea>
+    <div id="genstatus" class="status"></div>
+  </div>
+
+  <p style="font-size:12px;color:#99a;margin-top:18px">
+    本机录入的是「测试版」，只在这台电脑生效；点「下载发布文件」把 <code>words.js</code> 覆盖到 <code>js</code> 文件夹后才是「正式版」，部署到 GitHub Pages 后所有学生都能看到。
+  </p>
+</div>
+
+<script src="js/words-store.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var store = window.WordsStore;
+  var list = [];
+
+  function load() { list = store.load().slice(); }
+
+  function render() {
+    var tb = $('tbody');
+    tb.innerHTML = '';
+    $('count').textContent = '（' + list.length + ' 字）';
+    $('empty').classList.toggle('hidden', list.length > 0);
+    list.forEach(function (w, i) {
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + (i + 1) + '</td>' +
+        '<td><span class="zi">' + escapeHtml(w.char) + '</span></td>' +
+        '<td><span class="py">' + escapeHtml(w.pinyin) + '</span></td>' +
+        '<td class="ops">' +
+          '<button class="ghost" data-act="up" data-i="' + i + '">↑上移</button>' +
+          '<button class="ghost" data-act="down" data-i="' + i + '">↓下移</button>' +
+          '<button class="danger" data-act="del" data-i="' + i + '">删除</button>' +
+        '</td>';
+      tb.appendChild(tr);
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  function persist(msg) {
+    store.saveLocal(list);
+    // 录入后立刻在本机预览生效，不会被已发布的 words.js 挡住
+    store.setPreview(true);
+    render();
+    if (msg) { $('status').textContent = msg; setTimeout(function () { $('status').textContent = ''; }, 2200); }
+  }
+
+  // 初始化出题模式单选
+  function initMode() {
+    var m = 'order';
+    try { m = localStorage.getItem('hanziPuzzle_mode_v1') || 'order'; } catch (e) {}
+    var radios = document.getElementsByName('mode');
+    for (var i = 0; i < radios.length; i++) {
+      radios[i].checked = (radios[i].value === m);
+      radios[i].addEventListener('change', function () {
+        try { localStorage.setItem('hanziPuzzle_mode_v1', this.value); } catch (e) {}
+        $('status').textContent = '出题顺序已保存';
+        setTimeout(function () { $('status').textContent = ''; }, 1800);
+      });
+    }
+  }
+
+  $('btn-add').addEventListener('click', function () {
+    var ch = $('in-char').value.trim();
+    var py = $('in-pinyin').value.trim();
+    if (!ch) { alert('请填写汉字'); return; }
+    list.push({ char: ch.charAt(0), pinyin: py, fontSize: 120 });
+    $('in-char').value = ''; $('in-pinyin').value = '';
+    $('in-char').focus();
+    persist('已添加：' + ch.charAt(0));
+  });
+  $('in-pinyin').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-add').click(); });
+  $('in-char').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('in-pinyin').focus(); });
+
+  $('tbody').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    var i = parseInt(btn.getAttribute('data-i'), 10);
+    var act = btn.getAttribute('data-act');
+    if (act === 'del') { list.splice(i, 1); persist('已删除'); }
+    else if (act === 'up' && i > 0) { var t = list[i - 1]; list[i - 1] = list[i]; list[i] = t; persist('已上移'); }
+    else if (act === 'down' && i < list.length - 1) { var t2 = list[i + 1]; list[i + 1] = list[i]; list[i] = t2; persist('已下移'); }
+  });
+
+  $('btn-clearlocal').addEventListener('click', function () {
+    list = store.DEFAULT_LIST.slice();
+    persist('已恢复默认4字');
+  });
+  $('btn-clear').addEventListener('click', function () {
+    if (!confirm('确定清空整个词表吗？')) return;
+    list = [];
+    persist('已清空');
+  });
+
+  function buildWordsFile() {
+    return '/* 由后台生成 —— 发布词表，请整体覆盖 js/words.js */\n' +
+           'window.WORD_LIST = ' + JSON.stringify(list, null, 2) + ';\n';
+  }
+
+  // 一键下载 words.js，省去复制粘贴的麻烦
+  $('btn-download').addEventListener('click', function () {
+    if (!list.length) { alert('词表是空的，请先添加汉字'); return; }
+    var blob = new Blob([buildWordsFile()], { type: 'text/javascript;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'words.js';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    // 预览模式保持开启：本机继续看最新录入的字，学生端看发布文件，互不干扰
+    $('genstatus').textContent = '已下载 words.js —— 把它放进 js 文件夹覆盖同名文件，学生端就会看到这份词表';
+  });
+
+  $('btn-gen').addEventListener('click', function () {
+    var out = $('out');
+    out.style.display = 'block';
+    out.value = buildWordsFile();
+    out.focus(); out.select();
+    try {
+      var okCopy = document.execCommand('copy');
+      $('genstatus').textContent = okCopy ? '已复制到剪贴板，可粘贴覆盖 js/words.js' : '已生成，请手动复制下面内容';
+    } catch (e) { $('genstatus').textContent = '已生成，请手动复制下面内容'; }
+  });
+
+  $('btn-test').addEventListener('click', function () {
+    window.open('index.html', '_blank');
+  });
+
+  load();
+  render();
+  initMode();
+})();
+</script>
+</body>
+</html>
